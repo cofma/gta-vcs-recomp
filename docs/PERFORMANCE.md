@@ -987,6 +987,16 @@ the plain division (D3D11's `mad` needn't be fused).
 Left: the texture coordinates' division (~1 ms; a variable divisor, so no exact shortcut as cheap), and the effects'
 full-screen passes themselves (trails ~3 ms: its 103 warped strips plus the tint).
 
+### 34. A blend that keeps the colour: the motion blur at FIX 0 (2026-11-27)
+
+On the player's card (`build/rig/saves/user`) the motion blur is drawn every frame at FIX 0 (`native frame blend 0 ->
+140 fix 0`; `0x48653C`, VC's `CMBlur::BlurOn`, is still 1 - poking it to 0 left the colour filter, the native "trails"
+chain, untouched: that one has no switch). `(Cs - Cd) * 0 + Cd` is the destination exactly (gsBlend: Cs * 0 + Cd * 1),
+and the draw's only effect is its alpha: the vertex colour's (TCC 0, no alpha test). `draw` now writes that alpha alone,
+untextured and unblended (`PS2X_HW_NOOP_BLEND=0`: as before) - the same pixels without a full-screen read of the blur
+history. bench.py from that card, 3x, 60 fps, three alternating pairs: 10.09 / 10.87, 9.45 / 10.73, 9.10 / 10.60 ms,
+**-1.2 ms a frame (~11%)**. A card with the blur at FIX 16 (a new game) is unchanged.
+
 ## Next
 
 - **The heavy views (~120 fps)**: the game thread's chain submission there (1.4-1.6 ms: the VIF1 chain copy, the walker

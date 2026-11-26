@@ -672,6 +672,14 @@ namespace
         static const bool on = std::getenv("PS2X_GPU_TIMING") != nullptr;
         return on;
     }
+    bool noopBlendCut()
+    {
+        static const bool on = [] {
+            const char *e = std::getenv("PS2X_HW_NOOP_BLEND");
+            return !(e && e[0] == '0');
+        }();
+        return on;
+    }
     bool gpuTimingNativeMarkers()
     {
         static const bool on = [] {
@@ -2423,6 +2431,28 @@ namespace
 
         void draw(const HwState &s, uint32_t first, uint32_t count, const NativeDrawCmd *native, const LayerTarget *layer = nullptr)
         {
+            // [gta-recomp] A blend that leaves the colour as it is - (A - B) * FIX + Cd with FIX 0: Cs * 0 + Cd * 1 in
+            // gsBlend, the destination exactly - writes only the source alpha (srcAlpha One, dstAlpha Zero). With TCC 0
+            // and no alpha test that alpha is the vertex colour's, so the texture is never needed: drawn as an untextured,
+            // unblended write of the alpha alone - the same pixels without a full-screen texture read. VCS's motion blur
+            // runs at FIX 0 on a card with it off (~1 ms of a 3x frame on an M1 Pro, PERFORMANCE.md 34).
+            // PS2X_HW_NOOP_BLEND=0: drawn as before
+            if (!native && s.abe && s.bc == 2u && s.fix == 0u && s.bd == 1u && !(s.tme && s.tcc) && !(s.ate && s.atst != 1u) &&
+                noopBlendCut())
+            {
+                if (!m_noopBlendReported)
+                {
+                    m_noopBlendReported = true;
+                    std::fprintf(stderr, "[gs-hw] a blend that keeps the colour (FIX 0) into fbp %u: its alpha alone, untextured\n",
+                                 s.fbp);
+                }
+                HwState a = s;
+                a.abe = 0;
+                a.tme = 0;
+                a.fbmsk |= 0x00FFFFFFu;
+                draw(a, first, count, native, layer);
+                return;
+            }
             rhi::Buffer *vertices = layer ? (layer->vertices ? layer->vertices : m_hudVb.get()) : m_vb.get();
             uint32_t vertexOffset = 0;
             if (native && native->transient)
@@ -2739,6 +2769,7 @@ namespace
         std::unordered_set<uint32_t> m_reportedBlend;
         uint64_t m_feedbackReported = 0;
         bool m_filterReported = false; // [gta-recomp] the first filtered copy (gsHwSetTargetFilter) logged
+        bool m_noopBlendReported = false; // [gta-recomp] the FIX 0 blend's shortcut (draw) logged once
         bool m_inPass = false;
         rhi::Texture *m_passColor = nullptr, *m_passDepth = nullptr;
     };
