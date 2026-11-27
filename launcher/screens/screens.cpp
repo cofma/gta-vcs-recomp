@@ -420,7 +420,7 @@ namespace screens
             return;
         if (app.settings.afterLaunch == "close")
             shell.quitNow = true;
-        else if (app.settings.afterLaunch == "minimize")
+        else if (app.settings.afterLaunch == "minimize" || app.settings.afterLaunch == "minimize_quit")
         {
             platform::minimize();
             shell.minimizedForGame = true;
@@ -633,8 +633,13 @@ namespace screens
         // back from the game (always after an error, which Home explains)
         if (g_wasPlaying && !app.gameRunning && shell.minimizedForGame)
         {
-            platform::restoreAndRaise();
             shell.minimizedForGame = false;
+            // Minimize, then quit with the game: a game that ended well takes the launcher with it; an error brings it
+            // back so Home can explain
+            if (app.settings.afterLaunch == "minimize_quit" && app.gameEnded && app.gameExit == 0)
+                shell.quitNow = true;
+            else
+                platform::restoreAndRaise();
         }
         g_wasPlaying = app.gameRunning;
         if (app.canUpdate() && !g_checkedUpdates && app.settings.checkUpdates && app.doctorDone && !app.doctorCached &&

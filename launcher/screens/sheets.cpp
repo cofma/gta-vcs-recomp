@@ -110,10 +110,12 @@ namespace screens
             float y = r.y;
             bool changed = false;
             section(r, y, "WHEN THE GAME STARTS");
-            const char *values[] = {"minimize", "close", "stay"};
-            const char *titles[] = {"Minimize the launcher", "Close the launcher", "Keep the launcher open"};
-            const char *details[] = {"It comes back when the game ends", "", ""};
-            for (int i = 0; i < 3; ++i)
+            const char *values[] = {"minimize", "minimize_quit", "close", "stay"};
+            const char *titles[] = {"Minimize the launcher", "Minimize, then quit with the game", "Close the launcher",
+                                    "Keep the launcher open"};
+            const char *details[] = {"It comes back when the game ends", "It comes back only if the game ends with an error",
+                                     "", ""};
+            for (int i = 0; i < 4; ++i)
             {
                 const float h = details[i][0] ? px(56) : px(44);
                 if (ui::choiceRow(values[i], {r.x - px(10), y, r.w + px(20), h}, titles[i], details[i], app.settings.afterLaunch == values[i]))

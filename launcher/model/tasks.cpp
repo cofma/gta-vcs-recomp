@@ -917,7 +917,8 @@ namespace launcher
             if (eq == std::string::npos)
                 continue;
             const std::string key = trim(line.substr(0, eq)), value = trim(line.substr(eq + 1));
-            if (key == "after_launch" && (value == "minimize" || value == "close" || value == "stay"))
+            if (key == "after_launch" &&
+                (value == "minimize" || value == "minimize_quit" || value == "close" || value == "stay"))
                 settings.afterLaunch = value;
             else if (key == "opt" && (value.empty() || value == "lto" || value == "none" || value == "pgo"))
                 settings.opt = value;

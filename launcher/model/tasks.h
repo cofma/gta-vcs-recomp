@@ -48,7 +48,7 @@ namespace launcher
 
     struct Settings
     {
-        std::string afterLaunch = "minimize"; // minimize, close, stay
+        std::string afterLaunch = "minimize"; // minimize, minimize_quit (quit when the game ends well), close, stay
         std::string opt;                      // "" (keep the build's), lto, none, pgo
         bool checkUpdates = false;            // ask GitHub for a newer release when the launcher starts
         bool reduceMotion = false;            // the launcher's animations off; this alone decides (off until set)
