@@ -173,10 +173,12 @@ int wrapc(int c, int size, int mode, int mn, int mx)
     int r = (c & mn) | mx;                       // REGION_REPEAT
     // REPEAT. GS sizes are powers of two: a mask, the same result as the modulo for every c; native effect buffers need
     // not be. The modulo is two integer divisions per coordinate and tap (~2 ms of the helicopter's dust at 3x,
-    // docs/PERFORMANCE.md section 15)
+    // docs/PERFORMANCE.md section 15). Widescreen widens the effect buffers (trails 512 -> 549 at 16:10, bloom 256 ->
+    // 274), whose reads are almost all inside the buffer, where the modulo gives c itself: taken as it is
     [branch] if (mode == 0)
     {
         [branch] if ((size & (size - 1)) == 0) r = c & (size - 1);
+        else [branch] if (c >= 0 && c < size) r = c;
         else r = ((c % size) + size) % size;
     }
     else if (mode == 1) r = clamp(c, 0, size - 1); // CLAMP

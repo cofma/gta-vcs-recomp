@@ -997,6 +997,15 @@ untextured and unblended (`PS2X_HW_NOOP_BLEND=0`: as before) - the same pixels w
 history. bench.py from that card, 3x, 60 fps, three alternating pairs: 10.09 / 10.87, 9.45 / 10.73, 9.10 / 10.60 ms,
 **-1.2 ms a frame (~11%)**. A card with the blur at FIX 16 (a new game) is unchanged.
 
+### 35. Widescreen effect buffers: REPEAT without the modulo when the texel is inside (2026-11-27)
+
+At 16:10 the native effect buffers are widened (trails 512 -> 549, bloom 256 -> 274: not powers of two), so `wrapc`'s
+REPEAT took its modulo path - two integer divisions per coordinate and tap - for the trails' and bloom's bilinear
+reads. Nearly every coordinate is already inside the buffer, where the modulo gives c itself: `wrapc` now takes it as
+it is (the same value for every c in [0, size)). bench.py from the player's card at 3x / 60 fps with VCS_ASPECT=1610,
+A/B/A back to back: 9.90 / 10.59 (before) / 9.76 ms, **-0.7 ms a frame (~7%)**. At 4:3 the buffers are powers of
+two and took the mask already: no change there.
+
 ## Next
 
 - **The heavy views (~120 fps)**: the game thread's chain submission there (1.4-1.6 ms: the VIF1 chain copy, the walker
