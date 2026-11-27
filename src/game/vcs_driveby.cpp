@@ -16,6 +16,12 @@
 //                            for the Micro SMG) - what the player's own drive-bys use; fixes the original game's.
 // Below 30 fps every frame is due: the original either way.
 //
+// The player in a vehicle in a mission's drive-by mode (SET_PLAYER_DRIVEBY_MODE: Jive Drive's passenger seat) shoots
+// through CPed::Attack (FUN_001D26C8), whose call to Fire (return address 0x1D2CC8) comes every frame there: on foot
+// the attack animation paces it, in the car nothing does. Measured with an SMG held down (Scorpion, a 30-round clip): 20
+// rounds a second at 30 fps (the PS2; Fire every frame, the reloads between), 30 at 60, 35 at 144 - the gun's own rate
+// is 11. That call is held back the same way while the shooter is in a vehicle; on foot it is left alone.
+//
 // VCS_DRIVEBY_HOOKS=0 hooks nothing (the original: a shot every frame). `driveby` -> ok mode let skipped.
 #include "game/vcs_driveby.h"
 
@@ -37,6 +43,8 @@ namespace vcs::driveby
         constexpr uint32_t kFire = 0x002C0F98u;        // CWeapon::Fire(weapon a0, shooter a1, source a2)
         constexpr uint32_t kFromCar = 0x002168B4u;     // its call in FUN_00216768 (the NPC drive-by), return address
         constexpr uint32_t kFromOther = 0x002169D4u;   // its call in FUN_002168E8 (the same for the other vehicle kinds)
+        constexpr uint32_t kFromAttack = 0x001D2CC8u;  // its call in CPed::Attack (FUN_001D26C8): held back in a vehicle
+        constexpr uint32_t kPedVehicle = 0x480u;       // ped + this: the vehicle he is in (0 on foot)
         constexpr uint32_t kTimeMs = 0x004CD104u;      // CTimer::m_snTimeInMilliseconds
         constexpr uint32_t kWeaponInfo = 0x00712770u;  // *(*this + 4) + type * 0x70; +0xC the firing rate (ms)
         constexpr uint32_t kPedPool = 0x00487A94u;     // *(*this): the first ped, 0xD20 each
@@ -91,7 +99,9 @@ namespace vcs::driveby
         PS2_GUEST_CC void fire(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t ra = GPR_U32(ctx, 31);
-            if (ra == kFromCar || ra == kFromOther)
+            const uint32_t shooter = GPR_U32(ctx, 5);
+            if (ra == kFromCar || ra == kFromOther ||
+                (ra == kFromAttack && shooter && rd32(rdram, shooter + kPedVehicle)))
             {
                 const uint32_t weapon = GPR_U32(ctx, 4), ped = GPR_U32(ctx, 5);
                 const uint32_t base = rd32(rdram, rd32(rdram, kPedPool) & 0x01FFFFFFu);
@@ -135,9 +145,10 @@ namespace vcs::driveby
         s.page = "Enhancements";
         s.section = "Combat";
         s.label = "Drive-by fire rate";
-        s.help = "How fast people shooting from vehicles fire. As on the PS2: 30 shots a second at any frame rate (the "
-                 "original game fires once a frame, so faster above 30 fps). The gun's own rate: as the weapon fires "
-                 "elsewhere (11 a second for the SMG) - the original game's drive-bys were too fast.";
+        s.help = "How fast people shooting from vehicles fire, you included in a mission's drive-by (Jive Drive). As "
+                 "on the PS2: 30 shots a second at any frame rate (the original game fires once a frame, so faster above "
+                 "30 fps). The gun's own rate: as the weapon fires elsewhere (11 a second for the SMG) - the original "
+                 "game's drive-bys were too fast.";
         s.type = settings::Type::Choice;
         s.choices = {{"As on the PS2", Ps2}, {"The gun's own rate", Gun}};
         s.defaultValue = Ps2;
