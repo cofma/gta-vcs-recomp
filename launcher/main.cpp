@@ -494,6 +494,8 @@ namespace
                     timeout = timeout < 0 ? left : std::min(timeout, left);
                 }
                 platform::waitForEvents(timeout);
+                if (platform::window.minimized && !shots)
+                    screens::idle(app);
                 g_loop.resumed = true;
                 if (timeout >= 0 && !platform::window.minimized)
                     g_loop.timedWake = true;

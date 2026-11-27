@@ -585,6 +585,29 @@ namespace screens
 
     bool closing() { return shell.quitNow; }
 
+    // back from the game (always after an error, which Home explains). Minimize, then quit with the game: a game that
+    // ended well takes the launcher with it; an error brings it back so Home can explain
+    void backFromGame(App &app)
+    {
+        if (g_wasPlaying && !app.gameRunning && shell.minimizedForGame)
+        {
+            shell.minimizedForGame = false;
+            if (app.settings.afterLaunch == "minimize_quit" && app.gameEnded && app.gameExit == 0)
+                shell.quitNow = true;
+            else
+                platform::restoreAndRaise();
+        }
+        g_wasPlaying = app.gameRunning;
+    }
+
+    // minimized the frame loop draws nothing (frame() doesn't run): the model is still polled, so the game's end is
+    // seen - before, the launcher came back (or now quits) only once the user restored it
+    void idle(App &app)
+    {
+        app.update(platform::now());
+        backFromGame(app);
+    }
+
     void runPending()
     {
         if (!shell.pending)
@@ -630,18 +653,7 @@ namespace screens
             shell.lastToastTime = app.toastTime;
             toast(app.toast);
         }
-        // back from the game (always after an error, which Home explains)
-        if (g_wasPlaying && !app.gameRunning && shell.minimizedForGame)
-        {
-            shell.minimizedForGame = false;
-            // Minimize, then quit with the game: a game that ended well takes the launcher with it; an error brings it
-            // back so Home can explain
-            if (app.settings.afterLaunch == "minimize_quit" && app.gameEnded && app.gameExit == 0)
-                shell.quitNow = true;
-            else
-                platform::restoreAndRaise();
-        }
-        g_wasPlaying = app.gameRunning;
+        backFromGame(app);
         if (app.canUpdate() && !g_checkedUpdates && app.settings.checkUpdates && app.doctorDone && !app.doctorCached &&
             !app.busy())
         {

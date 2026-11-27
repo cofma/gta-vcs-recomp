@@ -28,6 +28,7 @@ namespace screens
     void show(launcher::App &app, const std::string &screen); // as --screen (and --then)
     void requestQuit(launcher::App &app);     // the close button, Alt+F4: asks first while a task runs
     bool closing();                           // leave the frame loop
+    void idle(launcher::App &app);            // minimized: the model polled, the game's end acted on
     void runPending();                        // file dialogs asked for during the frame: between frames only
     core::Color clearColor();
 }
