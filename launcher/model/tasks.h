@@ -53,6 +53,7 @@ namespace launcher
         bool checkUpdates = false;            // ask GitHub for a newer release when the launcher starts
         bool reduceMotion = false;            // the launcher's animations off; this alone decides (off until set)
         std::string theme = "system";         // system (Windows' app mode), light, dark
+        double playSeconds = 0;               // the time in games started from this launcher, all told (Home shows it)
     };
 
     class App

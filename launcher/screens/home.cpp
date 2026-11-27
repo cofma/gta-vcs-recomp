@@ -39,6 +39,17 @@ namespace screens
 
         // a playing indicator in place of the button and the time played. Still: the launcher draws once a second
         // while the game plays, never continuously (the game wants the GPU)
+        // the play time all told, beside the Play button: "Played 12h 34m" (nothing before the first minute)
+        void playTime(const App &app, Rect button)
+        {
+            const int s = int(app.settings.playSeconds);
+            if (s < 60)
+                return;
+            const std::string text = s >= 3600 ? duration(s) : std::to_string(s / 60) + "m";
+            ui::label(kFontBody, px(theme::kBody), {button.right() + px(20), button.y, px(220), button.h}, theme::kDim,
+                      "Played " + text);
+        }
+
         void playing(App &app, Rect r)
         {
             rectEx(r, withAlpha(theme::kPink, 0.12f), withAlpha(theme::kPink, 0.08f), px(14), withAlpha(theme::kPink, 0.35f), ui::hairline());
@@ -122,9 +133,11 @@ namespace screens
         {
             // an update is offered, never forced: Play stays the big button (the game that is built still runs), the
             // update a quieter one under it (the user's choice, 2026-11-01)
-            primary = ui::button("Play", fit("Play", theme::icon::kPlay), ButtonStyle::Primary, theme::icon::kPlay, true, heroSize, kFontBrand);
+            const Rect playButton = fit("Play", theme::icon::kPlay);
+            primary = ui::button("Play", playButton, ButtonStyle::Primary, theme::icon::kPlay, true, heroSize, kFontBrand);
             if (primary || (platform::input.key(platform::kKeyEnter) && !ui::state.focusVisible && ui::inputAllowed()))
                 play(app);
+            playTime(app, playButton);
             // the update says it is new with a badge; why, in its tooltip
             y += big.h + px(14);
             constexpr const char *kUpdate = "Update the build";
@@ -141,9 +154,11 @@ namespace screens
         }
         else if (next == "play")
         {
-            primary = ui::button("Play", fit("Play", theme::icon::kPlay), ButtonStyle::Primary, theme::icon::kPlay, true, heroSize, kFontBrand);
+            const Rect playButton = fit("Play", theme::icon::kPlay);
+            primary = ui::button("Play", playButton, ButtonStyle::Primary, theme::icon::kPlay, true, heroSize, kFontBrand);
             if (primary || (platform::input.key(platform::kKeyEnter) && !ui::state.focusVisible && ui::inputAllowed()))
                 play(app);
+            playTime(app, playButton);
             below = buildSummary(app);
         }
         else

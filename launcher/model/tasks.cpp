@@ -505,6 +505,8 @@ namespace launcher
             gameEnded = true;
             gameEnd = now;
             game.reset();
+            settings.playSeconds += std::max(0.0, gameEnd - gameStart);
+            saveSettings();
         }
     }
 
@@ -928,6 +930,8 @@ namespace launcher
                 settings.theme = value;
             else if (key == "reduce_motion")
                 settings.reduceMotion = value == "1";
+            else if (key == "play_seconds")
+                settings.playSeconds = std::max(0.0, std::strtod(value.c_str(), nullptr));
         }
     }
 
@@ -941,6 +945,7 @@ namespace launcher
             << "opt=" << settings.opt << "\n"
             << "check_updates=" << (settings.checkUpdates ? 1 : 0) << "\n"
             << "theme=" << settings.theme << "\n"
-            << "reduce_motion=" << (settings.reduceMotion ? 1 : 0) << "\n";
+            << "reduce_motion=" << (settings.reduceMotion ? 1 : 0) << "\n"
+            << "play_seconds=" << static_cast<long long>(settings.playSeconds) << "\n";
     }
 }
