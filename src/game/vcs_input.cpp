@@ -61,6 +61,7 @@ namespace vcs::input
             int key1, key2;       // default keys
             int pad;              // default gamepad source (buttons only)
             bool driving = false; // only while the player drives; its keys then do nothing else
+            bool lockOn = false;  // R1 that free aim never takes: the PS2's lock-on whatever Keyboard > Free aim says
         };
 
         using namespace platform;
@@ -80,6 +81,7 @@ namespace vcs::input
             {"circle", "Circle (attack)", "Buttons", Target::Button, kCircle, 0, 0, KEY_LEFT_CONTROL, KEY_MOUSE_LEFT, GAMEPAD_EAST},
             {"l1", "L1", "Buttons", Target::Button, kL1, 0, 0, KEY_Q, 0, GAMEPAD_LEFT_SHOULDER},
             {"r1", "R1 (target)", "Buttons", Target::Button, kR1, 0, 0, KEY_E, KEY_MOUSE_RIGHT, GAMEPAD_RIGHT_SHOULDER},
+            {"r1_lockon", "Lock-on only (R1)", "Buttons", Target::Button, kR1, 0, 0, 0, 0, kPadNone, false, true},
             {"l2", "L2", "Buttons", Target::Button, kL2, 0, 0, KEY_ONE, KEY_Z, kPadLT},
             {"r2", "R2", "Buttons", Target::Button, kR2, 0, 0, KEY_THREE, KEY_X, kPadRT},
             {"l3", "L3 (left stick click)", "Buttons", Target::Button, kL3, 0, 0, KEY_C, 0, GAMEPAD_LEFT_STICK},
@@ -208,7 +210,8 @@ namespace vcs::input
             {
                 m.keys[i][0] = settings::value(keyId(kControls[i], 0));
                 m.keys[i][1] = settings::value(keyId(kControls[i], 1));
-                m.pad[i] = kControls[i].target == Target::Button && !kControls[i].driving ? settings::value(padId(kControls[i])) : kPadNone;
+                m.pad[i] = kControls[i].target == Target::Button && !kControls[i].driving && !kControls[i].lockOn
+                               ? settings::value(padId(kControls[i])) : kPadNone;
             }
             m.mouseCamera = settings::value("mouse.camera") != 0;
             // 100%: a mouse moving 1,500 counts a second (a steady turn at 800 DPI) is a full stick; on foot 400 counts
@@ -364,6 +367,7 @@ namespace vcs::input
             const bool freeCamera = freecam::flying();
 
             bool padR1 = false, keyR1 = false, keyCircle = false; // the target / fire buttons, by device (free aim)
+            bool keyLockOn = false; // Lock-on only's key: R1 with free aim kept out
             float padRx = 0.0f, padRy = 0.0f;
             bool padUsed = false, keysUsed = false; // the player's device this read (lastDevice)
             if (padConnected(physical) && !freeCamera)
@@ -422,7 +426,8 @@ namespace vcs::input
                 if (c.target == Target::Button)
                 {
                     buttons |= c.mask;
-                    keyR1 = keyR1 || (c.mask == kR1 && !c.driving);
+                    keyR1 = keyR1 || (c.mask == kR1 && !c.driving && !c.lockOn);
+                    keyLockOn = keyLockOn || c.lockOn;
                     keyCircle = keyCircle || c.mask == kCircle;
                 }
                 else if (c.target == Target::Stick)
@@ -487,12 +492,13 @@ namespace vcs::input
                 if (m.freeAimMouse || m.freeAimPad || aim::aiming())
                 {
                     // the hold is for shots from the hip only: letting go of the target button ends the aim at once
-                    if (keyR1 || g_mouse.aimHeld)
+                    // locked on with Lock-on only's key, a shot from the hip stays the lock-on's
+                    if (keyR1 || g_mouse.aimHeld || keyLockOn)
                         g_mouse.hipUntil = {};
                     else if (m.freeAimMouse && keyCircle && aim::gunInHand())
                         g_mouse.hipUntil = now + std::chrono::milliseconds(600);
                     g_mouse.aimHeld = keyR1;
-                    const bool mouseWant = m.freeAimMouse && (keyR1 || now < g_mouse.hipUntil);
+                    const bool mouseWant = m.freeAimMouse && !keyLockOn && (keyR1 || now < g_mouse.hipUntil);
                     const bool padWant = m.freeAimPad && padR1;
                     aim::Input in;
                     in.want = !blocked && (mouseWant || padWant);
@@ -922,6 +928,8 @@ namespace vcs::input
                                       : std::string("While you drive: ") + c.label + ". While you drive this key does nothing "
                                                                                     "else; on foot it does what its on-foot "
                                                                                     "binding says.")
+                 : c.lockOn ? "The PS2's R1, always as its lock-on: with Free aim on it still locks on to the nearest person "
+                              "(R1 (target)'s keys aim freely)."
                  : c.target == Target::Walk
                      ? "While held, you walk instead of running (the left stick at a small tilt, as on the PS2)."
                  : c.target == Target::Stick ? "The PS2's analog stick in this direction, all the way."
@@ -1008,7 +1016,7 @@ namespace vcs::input
         // ---- Gamepad ---------------------------------------------------------------------------------------------
         for (const Control &c : kControls)
         {
-            if (c.target != Target::Button || c.driving)
+            if (c.target != Target::Button || c.driving || c.lockOn)
                 continue;
             s = {};
             s.key = padId(c);
