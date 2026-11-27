@@ -14,6 +14,8 @@ Standard library only.
     python launcher/make_icon.py --icns OUT.icns  only the macOS app icon (PNG entries 16 - 512 px, the square
                                             inside Apple's icon grid) - the launcher's CMakeLists.txt runs it on
                                             macOS for VCSLauncher.app
+    python launcher/make_icon.py --game-icns OUT.icns  the same for the game, by day (CMakeLists.txt on macOS: the
+                                            game sets it as its Dock icon - a bare program has none of its own)
 
 Drawn here rather than kept as artwork, so the repository holds the source of every byte. Small sizes draw less (no
 windows or stars below 128 px, no towers below 24) and up to 64 px put the scene's edges and the sun's stripes on whole
@@ -273,14 +275,14 @@ def write_header(path):
     os.replace(tmp, path)
 
 
-def write_icns(path):
+def write_icns(path, pal=None):
     """Apple's icon container: 'icns', its length, then (type, length, PNG) entries. macOS draws app icons from a
     grid where the rounded square is 824 of 1024 pixels with a margin around it (Dock, Launchpad and Finder show every
     app's icon at the same canvas size): the scene fills that square, not the whole canvas, or it looks a size larger
     than the apps beside it. 512 px for Retina screens (256 at 2x) and Finder's large previews."""
     entries = b""
     for kind, size in ((b"icp4", 16), (b"icp5", 32), (b"icp6", 64), (b"ic07", 128), (b"ic08", 256), (b"ic09", 512)):
-        data = render(size, inset=824.0 / 1024.0)
+        data = render(size, pal=pal or DUSK, inset=824.0 / 1024.0)
         entries += kind + struct.pack(">I", 8 + len(data)) + data
     tmp = path + ".tmp"
     with open(tmp, "wb") as f:
@@ -289,6 +291,9 @@ def write_icns(path):
 
 
 def main():
+    if "--game-icns" in sys.argv:
+        write_icns(sys.argv[sys.argv.index("--game-icns") + 1], DAY)
+        return
     if "--icns" in sys.argv:
         write_icns(sys.argv[sys.argv.index("--icns") + 1])
         return

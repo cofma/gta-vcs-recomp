@@ -55,3 +55,8 @@ add_library(vcs_platform STATIC
 target_include_directories(vcs_platform PUBLIC "${CMAKE_SOURCE_DIR}/src"
                            PRIVATE "${imgui_SOURCE_DIR}/backends" "${zlib_SOURCE_DIR}" "${zlib_BINARY_DIR}")
 target_link_libraries(vcs_platform PUBLIC imgui PRIVATE SDL3::SDL3-static zlibstatic)
+if(APPLE) # the game's Dock icon (dock_icon_macos.mm)
+    target_sources(vcs_platform PRIVATE dock_icon_macos.mm)
+    set_source_files_properties(dock_icon_macos.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_link_libraries(vcs_platform PRIVATE "-framework AppKit")
+endif()

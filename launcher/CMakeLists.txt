@@ -99,7 +99,9 @@ elseif(APPLE)
     set(VCS_ICNS "${VCS_LAUNCHER_SHADERS}/launcher.icns")
     add_custom_command(
         OUTPUT "${VCS_ICNS}"
-        COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_CURRENT_SOURCE_DIR}/make_icon.py" --icns "${VCS_ICNS}"
+        # (this branch: the game's daytime scene, as the "VCS Recomp (Modded)" shortcut - the stock launcher keeps dusk;
+        # it leaves the Dock while the game runs, so the two never sit side by side)
+        COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_CURRENT_SOURCE_DIR}/make_icon.py" --game-icns "${VCS_ICNS}"
         DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/make_icon.py"
         COMMENT "make_icon.py --icns"
         VERBATIM)

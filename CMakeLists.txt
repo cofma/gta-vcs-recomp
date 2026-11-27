@@ -115,6 +115,21 @@ if(VCS_HAVE_GENERATED)
     endif()
     target_include_directories(ps2EntryRunner PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(ps2EntryRunner PRIVATE vcs_host) # main.cpp: settings menu (Dear ImGui), presenter aspect
+    # macOS: the game is a bare program, so the Dock shows a generic icon; vcs.icns beside it (the game's scene by day,
+    # launcher/make_icon.py) is set as its Dock icon at start (src/platform/dock_icon_macos.mm)
+    get_target_property(_vcs_game_out ps2EntryRunner RUNTIME_OUTPUT_DIRECTORY)
+    if(APPLE AND _vcs_game_out) # the main tree and VCS_GAME_DIR (not PGO training's)
+        find_package(Python3 COMPONENTS Interpreter REQUIRED)
+        set(VCS_GAME_ICNS "${_vcs_game_out}/vcs.icns")
+        add_custom_command(
+            OUTPUT "${VCS_GAME_ICNS}"
+            COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_SOURCE_DIR}/launcher/make_icon.py" --game-icns "${VCS_GAME_ICNS}"
+            DEPENDS "${CMAKE_SOURCE_DIR}/launcher/make_icon.py"
+            COMMENT "make_icon.py --game-icns"
+            VERBATIM)
+        add_custom_target(vcs_game_icns DEPENDS "${VCS_GAME_ICNS}")
+        add_dependencies(ps2EntryRunner vcs_game_icns)
+    endif()
     # Windows: our manifest in place of the linker's, for the UTF-8 code page (non-ASCII folders; src/vcs.manifest)
     # ... and the exe's icon and version information (src/vcs.rc): VERSION in the repository root, as a header only
     # the resource file sees - a compile definition would rebuild every generated file at each new version

@@ -24,6 +24,7 @@ namespace platform
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <string>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
@@ -371,6 +372,10 @@ namespace platform
 
     bool fullscreen() { return g_fullscreen; }
 
+#if defined(__APPLE__)
+    void setDockIconFromFile(const char *path); // dock_icon_macos.mm
+#endif
+
     bool init(const WindowDesc &desc)
     {
 #if defined(__APPLE__)
@@ -391,6 +396,12 @@ namespace platform
         }
         if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
             std::fprintf(stderr, "[platform] no audio: %s\n", SDL_GetError());
+#if defined(__APPLE__)
+        // the Dock icon: vcs.icns beside the program (dock_icon_macos.mm); not for hidden test runs
+        if (!desc.hidden)
+            if (const char *base = SDL_GetBasePath())
+                setDockIconFromFile((std::string(base) + "vcs.icns").c_str());
+#endif
 
         // created hidden, placed, then shown: no flash at the default place
         SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN | (desc.vulkan ? SDL_WINDOW_VULKAN : 0);
