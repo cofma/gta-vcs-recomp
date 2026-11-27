@@ -884,6 +884,19 @@ namespace vcs::input
                 s.onChange = onChange;
                 settings::add(s);
 
+                // the key is read each frame by the trainer menu's hotkeys (ui/trainer_menu.cpp)
+                s = {};
+                s.key = "controls.free_aim_key";
+                s.page = kKeys;
+                s.section = "Mouse";
+                s.label = "Free aim on / off key";
+                s.help = "Switches Free aim on and off (free aim or the PS2's lock-on) at any time, with a notice.";
+                s.type = Type::Key;
+                s.optional = true;
+                s.group = "keys";
+                s.defaultValue = platform::KEY_T;
+                settings::add(s);
+
                 s = {};
                 s.key = "mouse.wheel";
                 s.page = kKeys;

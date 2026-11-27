@@ -530,6 +530,14 @@ namespace ui
         g_camChordWasDown = camChord;
         if (!settingsMenuOpen() && (pressedKey(settings::value("controls.freecam_key")) || camChordPressed))
             tr::setToggle(tr::FreeCamera, !tr::toggle(tr::FreeCamera));
+        // Keyboard > Mouse > Free aim on / off key (T): free aim or the lock-on, any time out of the menus
+        if (const int aimKey = settings::value("controls.free_aim_key");
+            aimKey > 0 && !settingsMenuOpen() && !g_open && pressedKey(aimKey))
+        {
+            const bool on = settings::value("mouse.free_aim") == 0;
+            settings::set("mouse.free_aim", on ? 1 : 0);
+            tr::notify(on ? "Free aim on" : "Free aim off: lock-on");
+        }
         if (settingsMenuOpen()) // one menu at a time
         {
             if (g_open)
