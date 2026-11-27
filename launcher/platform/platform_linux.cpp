@@ -660,6 +660,8 @@ namespace platform
             g_backend->minimize();
     }
 
+    void hideForGame() { minimize(); }
+
     void toggleMaximize()
     {
         if (g_backend)

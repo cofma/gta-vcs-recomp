@@ -133,6 +133,7 @@ namespace platform
     void minimize();
     void toggleMaximize();
     void restoreAndRaise();  // back from the game
+    void hideForGame();      // while the game runs: macOS out of the Dock and off screen; elsewhere minimize()
     void setDarkFrame(bool dark); // the window's frame, border and menus to match the palette
     void releaseInput();     // everything held is let go (a dialog took the keyboard and mouse)
 

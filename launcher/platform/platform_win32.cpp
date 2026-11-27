@@ -698,6 +698,7 @@ namespace platform
     }
 
     void minimize() { ShowWindow(g_hwnd, SW_MINIMIZE); }
+    void hideForGame() { minimize(); }
     void toggleMaximize() { ShowWindow(g_hwnd, IsZoomed(g_hwnd) ? SW_RESTORE : SW_MAXIMIZE); }
 
     void setDarkFrame(bool dark)

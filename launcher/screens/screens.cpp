@@ -422,7 +422,7 @@ namespace screens
             shell.quitNow = true;
         else if (app.settings.afterLaunch == "minimize" || app.settings.afterLaunch == "minimize_quit")
         {
-            platform::minimize();
+            platform::hideForGame();
             shell.minimizedForGame = true;
         }
     }

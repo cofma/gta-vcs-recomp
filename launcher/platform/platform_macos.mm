@@ -40,6 +40,7 @@ namespace platform
         double g_lastClickTime = -1;
         float g_lastClickX = 0, g_lastClickY = 0;
         NSWindow *g_window = nil;
+        bool g_hiddenForGame = false; // hideForGame(): out of the Dock and off screen until restoreAndRaise()
         NSView *g_view = nil;
         CAMetalLayer *g_layer = nil;
         id g_delegate = nil;
@@ -189,7 +190,7 @@ namespace platform
             window.width = int(std::lround(size.width * scale));
             window.height = int(std::lround(size.height * scale));
             window.maximized = [g_window isZoomed];
-            window.minimized = [g_window isMiniaturized];
+            window.minimized = [g_window isMiniaturized] || g_hiddenForGame;
             g_layer.contentsScale = scale;
             window.needsRedraw = true;
         }
@@ -814,10 +815,26 @@ namespace platform
 
     void minimize() { [g_window miniaturize:nil]; }
 
+    // While the game runs: no window and no Dock icon (an accessory app), so the Dock shows the game's icon alone. The
+    // frame loop sees it as minimized (it sleeps and polls the game). restoreAndRaise() undoes it.
+    void hideForGame()
+    {
+        g_hiddenForGame = true;
+        window.minimized = true;
+        [g_window orderOut:nil];
+        [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+    }
+
     void toggleMaximize() { [g_window zoom:nil]; }
 
     void restoreAndRaise()
     {
+        if (g_hiddenForGame)
+        {
+            g_hiddenForGame = false;
+            window.minimized = false;
+            [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+        }
         if ([g_window isMiniaturized])
             [g_window deminiaturize:nil];
         [g_window makeKeyAndOrderFront:nil];
