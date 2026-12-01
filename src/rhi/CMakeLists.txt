@@ -28,7 +28,7 @@ if(VCS_RHI_METAL)
     target_sources(vcs_rhi PRIVATE metal/rhi_metal.mm)
     set_source_files_properties(metal/rhi_metal.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     target_compile_definitions(vcs_rhi PUBLIC VCS_HAVE_METAL=1)
-    target_link_libraries(vcs_rhi PRIVATE "-framework Metal" "-framework QuartzCore" "-framework Foundation")
+    target_link_libraries(vcs_rhi PRIVATE "-framework Metal" "-framework MetalFX" "-framework QuartzCore" "-framework Foundation")
 endif()
 
 if(VCS_RHI_VULKAN)

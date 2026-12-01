@@ -294,6 +294,10 @@ namespace rhi
         virtual void resolveTexture(Texture &dst, Texture &src) = 0;
         // the mip chain of a texture made with mipLevels 0, from level 0
         virtual void generateMips(Texture &texture) = 0;
+        // [gta-recomp] The platform's own upscaler (Metal: MetalFX spatial): the top-left srcWidth x srcHeight of `src`
+        // scaled up to the whole of `dst` (RGBA8 render target, larger). Outside a pass. False where there is none:
+        // nothing done.
+        virtual bool upscale(Texture &, Texture &, uint32_t, uint32_t) { return false; }
         // A sampled RGBA8 texture with its mip chain given: `levels[i]` is level i (max(1, width >> i) x max(1, height >>
         // i), tightly packed), `levelCount` of them. Not a render target and no generateMips: a burst of new textures
         // costs one plain creation each (PERFORMANCE.md 21).

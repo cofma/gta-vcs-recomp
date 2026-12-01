@@ -507,6 +507,22 @@ namespace
         s.onChange = [](int v) { setEnv("PS2X_HW_SCALE", std::to_string(v)); }; // read when the renderer starts
         settings::add(s);
 
+#if defined(__APPLE__)
+        s = {};
+        s.key = "display.upscaler";
+        s.page = "Graphics";
+        s.section = "Image quality";
+        s.label = "Upscaling";
+        s.help = "How the picture is stretched to the window when the internal resolution is lower than the screen's. "
+                 "MetalFX (Apple's upscaler) is sharper than Bilinear, so a lower internal resolution looks closer to a "
+                 "higher one for less GPU time. The HUD is drawn sharp either way.";
+        s.type = Type::Choice;
+        s.choices = {{"Bilinear", 0}, {"MetalFX", 1}};
+        s.defaultValue = 0;
+        s.onChange = [](int v) { gsHwSetUpscaler(v); };
+        settings::add(s);
+#endif
+
         auto applyVolume = [](int) {
             auto gain = [](int percent) { return (percent / 100.0f) * (percent / 100.0f); }; // even steps to the ear
             ps2AudioSetVolume(gain(settings::value("audio.volume")), gain(settings::value("audio.movie_volume")));

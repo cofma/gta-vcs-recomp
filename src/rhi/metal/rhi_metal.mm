@@ -22,6 +22,7 @@
 
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
+#import <MetalFX/MetalFX.h>
 #import <QuartzCore/CAMetalLayer.h>
 
 #include <algorithm>
@@ -484,6 +485,55 @@ namespace rhi
                 auto &t = static_cast<MtlTexture &>(texture);
                 if ([t.texture mipmapLevelCount] > 1u)
                     [blitEncoder() generateMipmapsForTexture:t.texture];
+            }
+
+            // [gta-recomp] MetalFX's spatial scaler, made again when a size changes (a window resize, a new target)
+            bool upscale(Texture &dst, Texture &src, uint32_t srcWidth, uint32_t srcHeight) override
+            {
+                auto &s = static_cast<MtlTexture &>(src);
+                auto &d = static_cast<MtlTexture &>(dst);
+                const NSUInteger iw = [s.texture width], ih = [s.texture height], ow = [d.texture width], oh = [d.texture height];
+                if (m_scalerFailed || [s.texture sampleCount] > 1u || [s.texture pixelFormat] != MTLPixelFormatRGBA8Unorm ||
+                    [d.texture pixelFormat] != MTLPixelFormatRGBA8Unorm || !srcWidth || !srcHeight || srcWidth > iw || srcHeight > ih ||
+                    ow < srcWidth || oh < srcHeight)
+                    return false;
+                if (!m_scaler || m_scaler.inputWidth != iw || m_scaler.inputHeight != ih || m_scaler.outputWidth != ow ||
+                    m_scaler.outputHeight != oh)
+                {
+                    m_scaler = nil;
+                    if (![MTLFXSpatialScalerDescriptor supportsDevice:m_device])
+                    {
+                        std::fprintf(stderr, "[rhi] metal: MetalFX upscaling is not supported on this GPU\n");
+                        m_scalerFailed = true;
+                        return false;
+                    }
+                    MTLFXSpatialScalerDescriptor *sd = [MTLFXSpatialScalerDescriptor new];
+                    sd.inputWidth = iw;
+                    sd.inputHeight = ih;
+                    sd.outputWidth = ow;
+                    sd.outputHeight = oh;
+                    sd.colorTextureFormat = MTLPixelFormatRGBA8Unorm;
+                    sd.outputTextureFormat = MTLPixelFormatRGBA8Unorm;
+                    sd.colorProcessingMode = MTLFXSpatialScalerColorProcessingModePerceptual; // gamma-encoded RGBA8
+                    m_scaler = [sd newSpatialScalerWithDevice:m_device];
+                    if (!m_scaler)
+                    {
+                        std::fprintf(stderr, "[rhi] metal: MetalFX scaler %lux%lu -> %lux%lu failed\n", (unsigned long)iw,
+                                     (unsigned long)ih, (unsigned long)ow, (unsigned long)oh);
+                        m_scalerFailed = true;
+                        return false;
+                    }
+                    std::fprintf(stderr, "[rhi] metal: MetalFX scaler %lux%lu -> %lux%lu\n", (unsigned long)iw, (unsigned long)ih,
+                                 (unsigned long)ow, (unsigned long)oh);
+                }
+                ensureCommandBuffer();
+                endEncoders();
+                m_scaler.inputContentWidth = srcWidth;
+                m_scaler.inputContentHeight = srcHeight;
+                m_scaler.colorTexture = s.texture;
+                m_scaler.outputTexture = d.texture;
+                [m_scaler encodeToCommandBuffer:m_cmd];
+                return true;
             }
 
             bool freeThreadedCreation() const override { return true; } // MTLDevice is thread-safe; a new texture is no one's yet
@@ -1495,6 +1545,8 @@ namespace rhi
             id<MTLCommandBuffer> m_cmd = nil;
             id<MTLRenderCommandEncoder> m_enc = nil;
             id<MTLBlitCommandEncoder> m_blit = nil;
+            id<MTLFXSpatialScaler> m_scaler = nil; // [gta-recomp] upscale
+            bool m_scalerFailed = false;
             bool m_frameOpen = false;
             uint32_t m_frameIndex = 0;
             uint64_t m_frameSerial = 0;

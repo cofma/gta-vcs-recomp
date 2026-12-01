@@ -52,6 +52,7 @@ namespace
     std::atomic<uint32_t> g_outputW{0}, g_outputH{0};   // [gta-recomp] gsHwSetOutputSize
     std::atomic<float> g_aspectWidening{1.0f};          // [gta-recomp] gsHwSetAspectWidening
     std::atomic<bool> g_reducedPostFx{false};           // [gta-recomp] gsHwSetReducedPostFx
+    std::atomic<int> g_upscaler{-1};                    // [gta-recomp] gsHwSetUpscaler; -1: PS2X_HW_UPSCALE
     std::atomic<uint32_t> g_frameW{0}, g_frameH{0};     // [gta-recomp] gsHwSetFrameSize
     struct TargetRole                                   // [gta-recomp] gsHwSetTargetRole
     {
@@ -157,6 +158,19 @@ void gsHwSetFrameSize(uint32_t width, uint32_t height)
 
 void gsHwSetAspectWidening(float widening) { g_aspectWidening.store(widening, std::memory_order_relaxed); }
 void gsHwSetReducedPostFx(bool on) { g_reducedPostFx.store(on, std::memory_order_relaxed); }
+void gsHwSetUpscaler(int mode) { g_upscaler.store(mode, std::memory_order_relaxed); }
+namespace
+{
+    // [gta-recomp] PS2X_HW_UPSCALE=0|1 wins over the setting (benchmarks)
+    int upscalerMode()
+    {
+        static const int forced = [] {
+            const char *e = std::getenv("PS2X_HW_UPSCALE");
+            return e && *e ? std::atoi(e) : -1;
+        }();
+        return forced >= 0 ? forced : g_upscaler.load(std::memory_order_relaxed);
+    }
+}
 
 // [gta-recomp] gsHwShownInputNs (gs_hw.h)
 static int64_t steadyNs()
@@ -1217,7 +1231,32 @@ namespace
                 const float x0 = f.displayX * rs.x, y0 = f.displayY * rs.y;
                 const float sw = m_displayW * rs.x, sh = m_displayH * rs.y;
                 const bool scaled = std::fabs(w - sw) > 0.5f || std::fabs(h - sh) > 0.5f;
-                blit(shown, {x0 / tw, y0 / th, (x0 + sw) / tw, (y0 + sh) / th}, *m_display, 0, 0, w, h, scaled, true);
+                // [gta-recomp] Graphics > Upscaling: MetalFX instead of the bilinear stretch when the picture grows. MetalFX
+                // reads from a texture's corner and is made for one input size: the picture (VCS's frame buffers sit side by
+                // side in one target) is copied into a texture of its own first. Its output then copied in opaque.
+                bool upscaled = false;
+                const uint32_t ix = static_cast<uint32_t>(std::lround(x0)), iy = static_cast<uint32_t>(std::lround(y0));
+                const uint32_t iw = static_cast<uint32_t>(std::lround(sw)), ih = static_cast<uint32_t>(std::lround(sh));
+                if (scaled && upscalerMode() == 1 && w > iw && h > ih && iw && ih && ix + iw <= shown.desc().width &&
+                    iy + ih <= shown.desc().height)
+                {
+                    endPass();
+                    if (!m_upscaleInput || m_upscaleInput->desc().width != iw || m_upscaleInput->desc().height != ih)
+                        m_upscaleInput = m_dev.createTexture({iw, ih, rhi::Format::RGBA8, rhi::UsageRenderTarget | rhi::UsageSampled, "gs upscale input"});
+                    if (!m_upscaled || m_upscaled->desc().width != w || m_upscaled->desc().height != h)
+                        m_upscaled = m_dev.createTexture({w, h, rhi::Format::RGBA8, rhi::UsageRenderTarget | rhi::UsageSampled, "gs upscaled"});
+                    if (m_upscaleInput && m_upscaled)
+                    {
+                        m_dev.copyTexture(*m_upscaleInput, 0, 0, shown, ix, iy, iw, ih);
+                        if (m_dev.upscale(*m_upscaled, *m_upscaleInput, iw, ih))
+                        {
+                            blit(*m_upscaled, {0.0f, 0.0f, 1.0f, 1.0f}, *m_display, 0, 0, w, h, false, true);
+                            upscaled = true;
+                        }
+                    }
+                }
+                if (!upscaled)
+                    blit(shown, {x0 / tw, y0 / th, (x0 + sw) / tw, (y0 + sh) / th}, *m_display, 0, 0, w, h, scaled, true);
                 if (layer)
                     drawHudLayer(*layer, f.displayX, f.displayY);
             }
@@ -2735,6 +2774,7 @@ namespace
         std::unordered_map<uint32_t, Depth> m_depth;
         std::unordered_map<uint64_t, std::unique_ptr<rhi::Texture>> m_textures;
         std::unique_ptr<rhi::Texture> m_display, m_feedback;
+        std::unique_ptr<rhi::Texture> m_upscaled, m_upscaleInput; // [gta-recomp] Graphics > Upscaling: MetalFX's output, input
         std::unordered_map<uint32_t, HudLayer> m_hud; // [gta-recomp] native HUD layer per frame buffer
         // [gta-recomp] Per frame buffer, the shape (wide or 4:3) of the frame that last drew into it; a plain copy carries
         // it along like the HUD layer. VCS shows the previous frame (its finished picture is copied into the displayed
