@@ -23,6 +23,7 @@
 #include "game/vcs_effects_timing.h"
 #include "game/vcs_particle_timing.h"
 #include "game/vcs_physics_timing.h"
+#include "game/vcs_boot_seed.h"
 #include "game/vcs_music_timing.h"
 #include "game/vcs_inflate.h"
 #include "game/vcs_sound.h"
@@ -1200,6 +1201,7 @@ namespace
         vcs::installScriptTimingHooks(runtime); // per-frame mission meters on the time step (game/vcs_script_timing.h)
         vcs::installPhysicsTimingHooks(runtime); // per-frame vehicle pushes on the time step (game/vcs_physics_timing.h)
         vcs::installMusicTimingHooks(runtime);   // the radio off the air on the time step (game/vcs_music_timing.h)
+        vcs::installBootSeedHook(runtime);       // new random numbers each start, as on the PS2 (game/vcs_boot_seed.h)
         vcs::installParticleTimingHooks(runtime); // particle fades and emitters on the time step (game/vcs_particle_timing.h)
         vcs::installEffectsTimingHooks(runtime);  // lightning, clouds, shake ... at 30 a second (game/vcs_effects_timing.h)
         vcs::installScriptFixHooks(runtime); // mission scripts stuck above 30 fps (game/vcs_script_fixes.h)

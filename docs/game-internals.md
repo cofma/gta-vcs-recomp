@@ -1938,6 +1938,16 @@ below are module offsets (CDSTREAM loads at IOP 0x1D600 on the emulated IOP); "d
   stream is 0x17. A count is a 1/30 s frame (on the PS2 a station kept going in real time while it wasn't heard). At
   60 fps the counts ran at 59.5 a second instead of 30, so the time out of a car counted double. The native port
   scales that function by step / (50/30) (`src/game/vcs_music_timing.cpp`; PROGRESS.md has the numbers).
+- **The stations' start positions are random, from a seed made at start-up** (2026-12-02; the records' +0x1C read with
+  `rig.peek` on two starts of one card, then `VCS_WATCH=0x4e41fc,0x4e4200`): FUN_00188A20 (a new game, a load) sets each
+  station's stop position to (position + a table entry + values from the game's rand) modulo its length. The game's
+  rand is FUN_00408058 (Park-Miller, state at 0x48A5B8), seeded by FUN_00408028 (through a Mersenne Twister,
+  FUN_00408118 / FUN_004081A8). The start-up (FUN_0021C5E8, the call at 0x21C878) seeds it with GetTimerSystemTime
+  (FUN_0046E278: the T0 count with its overflow count), which varies with the boot's timing on a PS2. Here the EE timers
+  count the scheduler's guest cycles: 0x00120900 on every start, so every session rolled the same numbers and the
+  radio began at the same places. `src/game/vcs_boot_seed.cpp` mixes the host's entropy into that one seed; hidden
+  test runs keep the timer's (`VCS_FIXED_SEED=1` / `0` forces either). The other seed calls (0x437448, 0x4361E8, from a
+  structure's +0x230) are deterministic on purpose and left alone.
 - **Timing the game relies on**: after opening a radio station the EE sends the station's volume 3 samples later;
   on the IOP the preload's four 8 KB DMAs take ~22 samples, so the volume is in before key-on. A preload done
   instantly started the radio at the old volume (0) for one refill period (found by the replay comparison).
